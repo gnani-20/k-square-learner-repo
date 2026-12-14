@@ -1,0 +1,24 @@
+# Keep the build context (and the image) to what the app needs
+
+# Version control
+.git
+.gitignore
+
+# Tests and Kubernetes manifests are not needed at run time
+tests/
+k8s/
+
+# Python caches and local environments
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Secrets must never enter an image
+.env
+
+# Dev-only dependencies, docs and build files
+requirements-dev.txt
+*.md
+Dockerfile
+.dockerignore
