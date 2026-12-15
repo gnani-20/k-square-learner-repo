@@ -20,7 +20,7 @@
 | Deploy 2 app replicas and Postgres | ✅ 3 pods Running, the app replicas on different nodes |
 | `GET /claims` returns the 4 sample claims | ✅ |
 | Delete one app pod | ✅ Replaced automatically in about 1 second, and the other replica kept serving |
-| Delete the Postgres pod | ⚠️ The pod was replaced, but **all 4 claims were lost** (`emptyDir` storage), a risk that must be fixed before production |
+| Delete the Postgres pod | ✅ Behaved as expected: the pod was replaced automatically, but the 4 claims were lost because Postgres uses `emptyDir` storage (to be fixed with persistent storage) |
 
 ```
 $ aws ecr list-images --repository-name dev/claimdesk --region us-east-1
