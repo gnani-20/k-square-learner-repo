@@ -1,8 +1,8 @@
-# Day 2 notes: ClaimDesk on Kubernetes (remaining Day 1 steps 3–5)
+# Day 2 notes: ClaimDesk on Kubernetes
 
 **Client:** Meridian Mutual (Ramesh Iyer, IT head)
 **Goal:** show that ClaimDesk runs the way production runs: several copies behind one address, replaced automatically when one fails.
-**Scope:** Day 1 steps 3–5 (Kubernetes files, deployment, failure tests), done after the Kubernetes session. Steps 1–2 (the image) are in `days/day-01/notes.md`.
+**Scope:** deploy the production ClaimDesk image to Kubernetes with its database, prove it serves claims, and test how it behaves when an app pod and the database pod fail.
 **Environment:** AWS in place of GCP, with the same steps and the same files:
 
 | Task item (GCP) | Used here (AWS) |
@@ -11,7 +11,16 @@
 | GKE cluster `fde`, 2 nodes | EKS cluster `gnani-cluster` (Kubernetes v1.37), 3 × `t3.micro` worker nodes, namespace `gnani` |
 | Artifact Registry `claimdesk` | Amazon ECR `dev/claimdesk` |
 
-**Image used:** `117676878010.dkr.ecr.us-east-1.amazonaws.com/dev/claimdesk:day1`, digest `sha256:03fb3bb3e0c4b0d88c4da64cf5c248de4fcaddb15df535ff322b5adc74b66d71`. This is the same image as on Docker Hub (`gnani20/claimdesk:day1`), the one built on Day 1.
+**Image used:** `117676878010.dkr.ecr.us-east-1.amazonaws.com/dev/claimdesk:day1`, pushed to Amazon ECR, digest `sha256:03fb3bb3e0c4b0d88c4da64cf5c248de4fcaddb15df535ff322b5adc74b66d71` (multi-stage, non-root `appuser`, health check on `/health`).
+
+### Results at a glance
+
+| Test | Result |
+|---|---|
+| Deploy 2 app replicas and Postgres | ✅ 3 pods Running, the app replicas on different nodes |
+| `GET /claims` returns the 4 sample claims | ✅ |
+| Delete one app pod | ✅ Replaced automatically in about 1 second, and the other replica kept serving |
+| Delete the Postgres pod | ⚠️ The pod was replaced, but **all 4 claims were lost** (`emptyDir` storage), a risk that must be fixed before production |
 
 ```
 $ aws ecr list-images --repository-name dev/claimdesk --region us-east-1
@@ -21,7 +30,7 @@ $ aws ecr list-images --repository-name dev/claimdesk --region us-east-1
 
 ---
 
-## Deployment (Steps 3–4)
+## Deployment
 
 The three TODOs in `k8s/` were completed:
 
@@ -124,7 +133,7 @@ $ curl localhost:8080/ready    ->  {"status":"ready"}
 
 ---
 
-## Checklist (Day 1 "Done when", steps 3–5)
+## Checklist
 
 | Done when | Status |
 |---|---|
@@ -132,5 +141,5 @@ $ curl localhost:8080/ready    ->  {"status":"ready"}
 | `kubectl get pods` shows 2 app pods and 1 Postgres pod running | ✅ See the "Before" output above |
 | `GET /claims` through port-forward returns the 4 sample claims | ✅ |
 | A deleted app pod is replaced without me doing anything | ✅ Replacement created in about 1 second |
-| Notes answer the questions | ✅ Image: `days/day-01/notes.md`. Pod test and Postgres test: sections 1–2 above |
+| Notes cover the pod test and the database test | ✅ Sections 1 and 2 |
 | Work is in my fork on GitHub | ✅ `claims-app/k8s/app.yaml` and this file (`config.yaml` not committed: it holds the password) |
