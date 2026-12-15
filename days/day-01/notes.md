@@ -2,7 +2,7 @@
 
 **Client:** Meridian Mutual (Ramesh Iyer, IT head)
 **Goal:** turn the "works on my laptop" ClaimDesk image into one that is safe, small and observable enough to run every day for 40 claims handlers.
-**Scope of this submission:** Steps 1–2 (container image). Steps 3–5 (Kubernetes deployment and failure tests) follow after the Kubernetes session.
+**Scope:** a production-ready container image for ClaimDesk (Day 1, steps 1–2): measure the starter image, rebuild it to production standards, verify it, and publish it to a registry.
 **Environment:** AWS EC2 (`t3.micro`, us-east-1) with Docker, used in place of the GCP `fde-vm`, with Docker Hub as the registry. The image is cloud-neutral: the same image runs on GKE, EKS or any Docker host, and only the registry address changes.
 
 ---
@@ -14,9 +14,9 @@
 | Image | Build | CONTENT SIZE (compressed) | DISK USAGE (unpacked) |
 |---|---|---|---|
 | `claimdesk:before` | `python:3.12` (full), single stage, `COPY . .`, runs as root | **456 MB** | 1.75 GB |
-| `claimdesk:day1` | `python:3.12-slim`, multi-stage, non-root, health check | **57.8 MB** | – |
+| `claimdesk:day1` | `python:3.12-slim`, multi-stage, non-root, health check | **57.8 MB** | 252 MB |
 
-**Result: 456 MB → 57.8 MB compressed, about 87% smaller (≈ 7.9× less to pull on every new node).**
+**Result: 456 MB → 57.8 MB compressed (about 87% smaller, ≈ 7.9× less to pull on every new node), and 1.75 GB → 252 MB on disk (about 86% smaller).**
 Of the 57.8 MB, about 41 MB is the slim Debian and Python base, 16.5 MB is the installed packages, and under 3 KB is the application code and scripts (from the Docker Hub layer view).
 
 ```
@@ -61,12 +61,23 @@ Digest: `sha256:03fb3bb3e0c4b0d88c4da64cf5c248de4fcaddb15df535ff322b5adc74b66d71
 
 ---
 
-## 2. `kubectl get pods -o wide` before and after deleting one app pod
+## Outcome
 
-*Pending: Steps 3–5 are completed after the Kubernetes session.*
+ClaimDesk now ships as a small, hardened, self-checking image that any production platform (GKE, EKS or plain Docker) can run unchanged:
 
----
+- **Smaller and faster to deploy:** 87% less to download on every new node, so scale-out and recovery are quicker.
+- **Safer:** no compilers or build tools in the final image, no root user, and no way for `.git`, tests or `.env` secrets to end up inside.
+- **Observable:** Docker reports the container's health from `/health`, the same endpoint Kubernetes probes use.
+- **Traceable:** the exact image is identified by its digest (`sha256:03fb3bb3…6d71`), so every environment runs exactly what was tested.
 
-## 3. What happened to the claims when the Postgres pod was deleted, and why
+## Checklist
 
-*Pending: Steps 3–5 are completed after the Kubernetes session.*
+| Done when | Status |
+|---|---|
+| Starter image measured before any change | ✅ `claimdesk:before`: 456 MB compressed, 1.75 GB on disk |
+| Small base image and multi-stage build | ✅ `python:3.12-slim`, `build` stage and runtime stage |
+| Only the needed files are copied (`.dockerignore`) | ✅ `COPY app` and `COPY scripts` only; `.dockerignore` excludes `.git`, `tests/`, `k8s/`, caches and `.env` |
+| Runs as a non-root user | ✅ `whoami` → `appuser` (UID 10001) |
+| Docker can tell if the app is alive | ✅ `HEALTHCHECK` calls `/health` |
+| Image is in a registry | ✅ `gnani20/claimdesk:day1`, digest `sha256:03fb3bb3…6d71` |
+| Work is in my fork on GitHub | ✅ `claims-app/Dockerfile`, `claims-app/.dockerignore`, `days/day-01/notes.md` |
