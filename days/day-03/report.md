@@ -9,7 +9,8 @@
 
 **Could you rebuild it exactly?** Yes. I deleted everything, then rebuilt it from a fresh copy of the code in a new folder, the way your engineer would. Terraform planned "3 to add", built the server, the door and the bucket in **34 seconds**, and ClaimDesk came back on a new address.
 **Who can open it?** Only the one internet address written in the settings file. When someone opened it to the whole internet by hand, `terraform plan` showed it straight away, and one `terraform apply` closed it again.
-**What does not come back:** the data. The rebuilt app had an empty claims list. Code rebuilds the setup, not the claims, so claims need their own backup.
+**What does not come back:** the data. The rebuilt server starts a new, empty database. Code rebuilds the setup, not the claims, so claims need their own backup.
+**What to watch:** a small-looking settings change can quietly mean "delete the server and build a new one". Every plan must be read before anyone types `yes`.
 
 ---
 
@@ -75,6 +76,29 @@ Ramesh asked for a tiny change: the app should say `demo` instead of `dev`. I ad
 Plan: 1 to add, 0 to change, 1 to destroy.
 ```
 `-/+` means Terraform would **delete the server and build a new one**, because the setting is passed in when the server first starts (`user_data`). Since the database lives on that server, every claim would be lost. I did not apply it. I removed the line, and the plan went back to "No changes". One word in a settings file, one very big effect: this is why every plan gets read before anyone types `yes`.
+
+### Clean-up: nothing left running
+
+A server that keeps running costs money even at night, and we have the code, so it can all come back in about a minute. At the end of the day I deleted everything:
+```
+Plan: 0 to add, 0 to change, 3 to destroy.
+aws_s3_bucket.documents: Destruction complete after 1s
+aws_instance.claimdesk: Destruction complete after 31s
+aws_security_group.door: Destruction complete after 1s
+Apply complete! Resources: 0 added, 0 changed, 3 destroyed.
+```
+Then I checked AWS directly, not just Terraform: **0** servers running in the Mumbai region, and **0** claim-document buckets left. Both Terraform folders (`~/day3/server` and `~/handover/server`) now remember **0** resources.
+
+### Results at a glance
+
+| Check | Result |
+|---|---|
+| Add one bucket to a running setup | `Plan: 1 to add, 0 to change, 0 to destroy` (my guess of 1 was right) |
+| Catch a change made by hand | `terraform plan` showed `- "0.0.0.0/0"` and `1 to change`; after the fix: `No changes` |
+| Rebuild from a fresh copy, without me | `Plan: 3 to add` → `3 added` in **34.4 s**; the server log says `ClaimDesk is ready` |
+| What a rebuild does **not** bring back | The claims: a new, empty database (`[]`) |
+| A "tiny" settings change | `-/+ … must be replaced` (server deleted and rebuilt), so not applied |
+| End of day | `3 destroyed`; 0 servers, 0 buckets left |
 
 ---
 
