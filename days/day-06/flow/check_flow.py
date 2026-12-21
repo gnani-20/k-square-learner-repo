@@ -23,6 +23,7 @@ TESTS = [
     ("Received",             "Paid",                 "code",   5000,   False),
 
     # YOUR TEST: add one line here for the move that must never happen (Job 2).
+    ("Documents incomplete", "Paid",                 "person", 50000,  False),
 ]
 
 passed = 0
