@@ -4,6 +4,19 @@
 **Cluster:** self-built kubeadm cluster, Kubernetes v1.30.8 (`kmaster` + `kworker1`, containerd, Calico) on AWS EC2, us-east-2 (Ohio)
 **App:** ClaimDesk (`gnani20/claimdesk:v1`, FastAPI + PostgreSQL)
 
+## Objective
+- Take ClaimDesk from a single-cluster demo towards a production shape:
+  - automatic scaling (HPA)
+  - least-privilege networking (NetworkPolicy)
+  - a managed database provisioned as code (Terraform + Amazon RDS + Secrets Manager)
+- Then, as the assignment asks, move the database to a **new AWS region** while the app stays on the existing cluster.
+
+## Outcome at a glance
+- ✅ ClaimDesk serves reads and writes from **RDS PostgreSQL 16 in us-east-1** while running on the kubeadm cluster in **us-east-2**. It connects over **private cross-region VPC peering** with **TLS**, and the database is **not publicly accessible**.
+- ✅ **NetworkPolicies:** default-deny namespace, 5 policies; every allowed path works and all 4 deny tests are blocked.
+- ✅ **HPA:** scaled **2 → 4 → 6 → 2** with the right events. I also found and explained why CPU-based scaling barely reacts to a latency-bound workload.
+- ✅ Everything is reproducible from code: Terraform (`plan: 18 to add`) and Kubernetes manifests. No secrets in Git or on screen.
+
 ## Summary
 
 | Area | What I did | Result |
@@ -11,11 +24,11 @@
 | HPA (class) | Metrics Server, CPU-based HPA (1–10 pods, 40%), BusyBox load generator | ✅ Scaled **1 → 4 → 8**, then **8 → 5 → 1** after the load stopped |
 | NetworkPolicy (class) | Default-deny plus 4 allow rules for ClaimDesk, PostgreSQL and DNS | ✅ All allowed paths worked. Unauthorised pod → DB, app → internet and DB → internet were all blocked |
 | RDS + Terraform (class) | `claimdesk-aws` project: RDS PostgreSQL 16, security group, subnet group and Secrets Manager secret | ✅ `Plan: 7 to add`. The app read and wrote claims in RDS over SSL. Destroyed afterwards (`7 destroyed`) |
-| **Today's assignment (18 Dec)** | **New database in a new region** (us-east-1), connected privately to the Ohio cluster, plus **HPA** and **NetworkPolicies** for that app | ✅ `18 added`. The app reads and writes through cross-region VPC peering over SSL. NetworkPolicies: 4/4 deny tests blocked. HPA scaled **2 → 4 → 6** under load and back to **2** afterwards |
+| **Assignment** | **New database in a new region** (us-east-1), connected privately to the Ohio cluster, plus **HPA** and **NetworkPolicies** for that app | ✅ `18 added`. The app reads and writes through cross-region VPC peering over SSL. NetworkPolicies: 4/4 deny tests blocked. HPA scaled **2 → 4 → 6** under load and back to **2** afterwards |
 
 ---
 
-## Part A — Class exercises (18 Dec)
+## Part A — Class exercises
 
 ### A1. Horizontal Pod Autoscaler
 - I installed Metrics Server. `kubectl top` then reported node and pod usage.
@@ -56,7 +69,7 @@
 
 ---
 
-## Part B — Assignment: new database in a new region (18 Dec)
+## Part B — Assignment: new database in a new region
 
 **Task from the instructor:** set up a new database in a new region, get the claims app working with it, and implement an HPA and NetworkPolicies for that app.
 
@@ -143,24 +156,24 @@ The database is protected at two layers. In Kubernetes, only ClaimDesk pods may 
 - **First test, 1 request loop:** CPU stayed at **~17%** and nothing scaled.
   - **Why:** every request now waits on a database round trip to another region, so the pods are **latency-bound, not CPU-bound**.
   - **Lesson:** CPU-based autoscaling doesn't respond to I/O-bound load. In production I'd add a request-rate or latency metric (for example custom metrics or KEDA), or keep the database in the same region and use the cross-region copy only for DR.
-- **Second test, 10 parallel request loops:**
+- **Second test, 10 parallel request loops** (times are relative to the start of the load):
 
 ```
-[09:07:35] CPU=53%/50%  REPLICAS=2
-[09:07:50] CPU=150%/50% REPLICAS=2
-[09:08:05] CPU=152%/50% REPLICAS=4     ← SuccessfulRescale: New size: 4
-[09:08:20] CPU=100%/50% REPLICAS=6     ← SuccessfulRescale: New size: 6 (maxReplicas)
-[09:08:50] CPU=55%/50%  REPLICAS=6
-[09:09:20] CPU=54%/50%  REPLICAS=6     ← every pod ~75–88m CPU
+[t+0s   ] CPU=53%/50%  REPLICAS=2
+[t+15s  ] CPU=150%/50% REPLICAS=2
+[t+30s  ] CPU=152%/50% REPLICAS=4     ← SuccessfulRescale: New size: 4
+[t+45s  ] CPU=100%/50% REPLICAS=6     ← SuccessfulRescale: New size: 6 (maxReplicas)
+[t+75s  ] CPU=55%/50%  REPLICAS=6
+[t+105s ] CPU=54%/50%  REPLICAS=6     ← every pod ~75–88m CPU
 ```
 
-After the load generator was deleted, CPU fell to 2% and the HPA waited for its scale-down stabilisation window (~5 min) before scaling down:
+After the load generator was deleted, CPU fell to 2% and the HPA waited for its scale-down stabilisation window (~5 min) before scaling down (times are relative to stopping the load):
 
 ```
-[09:10:32] CPU=9%/50%  REPLICAS=6     ← load stopped
-[09:14:52] CPU=2%/50%  REPLICAS=6     ← still in the stabilisation window
-[09:15:12] CPU=2%/50%  REPLICAS=5     ← SuccessfulRescale: New size: 5; All metrics below target
-[09:15:32] CPU=2%/50%  REPLICAS=2     ← SuccessfulRescale: New size: 2 (minReplicas)
+[t+0s   ] CPU=9%/50%  REPLICAS=6     ← load stopped
+[t+4m20s] CPU=2%/50%  REPLICAS=6     ← still in the stabilisation window
+[t+4m40s] CPU=2%/50%  REPLICAS=5     ← SuccessfulRescale: New size: 5; All metrics below target
+[t+5m00s] CPU=2%/50%  REPLICAS=2     ← SuccessfulRescale: New size: 2 (minReplicas)
 ```
 
 The load generator could reach the app only because of policy 5 (`role=load-generator`). The rogue pod without that label was blocked, as shown in B4.
@@ -169,7 +182,7 @@ The load generator could reach the app only because of policy 5 (`role=load-gene
 
 | Problem | Cause | Fix |
 |---|---|---|
-| AWS console session expired | Console sign-in timeout | Signed in again; the instances had been stopped over the weekend, so I started them |
+| AWS console session expired | Console sign-in timeout | Signed in again and started the stopped cluster nodes |
 | Couldn't peer the default VPCs | Both default VPCs use `172.31.0.0/16` | Created a new database VPC with `10.20.0.0/16` |
 | One pod restarted once at first rollout | Two replicas ran `CREATE TABLE IF NOT EXISTS` at the same moment on the fresh database | The kubelet restarted it and it recovered. A production fix is a one-off migration Job before the Deployment |
 | HPA didn't react to light load | The workload is latency-bound across regions (see B5) | Raised the concurrency for the test. Noted the need for a request-based metric |
@@ -179,6 +192,22 @@ The load generator could reach the app only because of policy 5 (`role=load-gene
 - **Removing it:** `cd ~/claimdesk-dr && terraform destroy` deletes all 18 resources, including the route in the Ohio VPC.
 - **Before destroying:** delete the `claimdesk` namespace, or point the app at another database.
 - **Credentials:** the `eksroleec2` role was attached to the master only while Terraform and the CLI needed it, and was detached straight afterwards.
+
+## What I would do next for production
+| Area | Improvement |
+|---|---|
+| Database availability | Turn on `multi_az = true`, or use an Aurora PostgreSQL cluster. Keep a **cross-region read replica** for DR instead of making the remote region primary |
+| Latency | Keep the primary database in the same region as the app, and fail over to the other region only in a disaster |
+| Autoscaling signal | Scale on request rate or latency (custom metrics / KEDA), not only CPU |
+| Schema migrations | Run a one-off Kubernetes Job before the Deployment, so replicas don't race to create tables |
+| Secrets | Sync with External Secrets Operator (or the Secrets Store CSI driver) instead of a manual CLI step, and turn on Kubernetes Secret encryption at rest |
+| TLS | Use `sslmode=verify-full` with the RDS CA bundle, so the client also verifies the server certificate |
+| Terraform state | Use a remote, encrypted S3 backend with locking, because the state contains the database password |
+
+## How I used AI
+- An AI assistant worked as a pair operator. It ran the commands in my terminal, drafted the Terraform and YAML, and helped me debug.
+- **What I checked myself:** every result in these notes against the actual command output, including the plan and apply counts, the peering status, the private IP and SSL checks, and the allow/deny and HPA results.
+- I can explain each design decision and each result above.
 
 ## Key takeaways
 1. **Network design comes first in multi-region work.** Overlapping CIDRs make VPC peering impossible, so plan the address ranges up front.
