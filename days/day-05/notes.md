@@ -56,7 +56,7 @@
 
 ---
 
-## Part B — Assignment: new database in a new region (21 Dec)
+## Part B — Assignment: new database in a new region (18 Dec)
 
 **Task from the instructor:** set up a new database in a new region, get the claims app working with it, and implement an HPA and NetworkPolicies for that app.
 
