@@ -11,7 +11,7 @@
 | HPA (class) | Metrics Server, CPU-based HPA (1–10 pods, 40%), BusyBox load generator | ✅ Scaled **1 → 4 → 8**, then **8 → 5 → 1** after the load stopped |
 | NetworkPolicy (class) | Default-deny plus 4 allow rules for ClaimDesk, PostgreSQL and DNS | ✅ All allowed paths worked. Unauthorised pod → DB, app → internet and DB → internet were all blocked |
 | RDS + Terraform (class) | `claimdesk-aws` project: RDS PostgreSQL 16, security group, subnet group and Secrets Manager secret | ✅ `Plan: 7 to add`. The app read and wrote claims in RDS over SSL. Destroyed afterwards (`7 destroyed`) |
-| **Today's assignment (21 Dec)** | **New database in a new region** (us-east-1), connected privately to the Ohio cluster, plus **HPA** and **NetworkPolicies** for that app | ✅ `18 added`. The app reads and writes through cross-region VPC peering over SSL. NetworkPolicies: 4/4 deny tests blocked. HPA scaled **2 → 4 → 6** under load and back to **2** afterwards |
+| **Today's assignment (18 Dec)** | **New database in a new region** (us-east-1), connected privately to the Ohio cluster, plus **HPA** and **NetworkPolicies** for that app | ✅ `18 added`. The app reads and writes through cross-region VPC peering over SSL. NetworkPolicies: 4/4 deny tests blocked. HPA scaled **2 → 4 → 6** under load and back to **2** afterwards |
 
 ---
 
