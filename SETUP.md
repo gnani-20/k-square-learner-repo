@@ -1,4 +1,4 @@
-> **The program now runs on AWS.** Use the setup guide shared in the cohort channel for each day. The Google Cloud steps below are kept only for reference.
+> **Week 1 runs on AWS. From Day 6, the program uses Google Cloud Shell.** Use the setup guide shared in the cohort channel for each day. The Google Cloud steps below are kept only for reference.
 
 # Setup: your Google Cloud workspace for the program
 

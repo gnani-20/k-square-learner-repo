@@ -1,6 +1,6 @@
 # FDE Level-Up Program (Ksquare): code
 
-**New here?** Use the setup guide shared in the cohort channel. The program runs on AWS.
+**New here?** Use the setup guide shared in the cohort channel. Week 1 runs on AWS. From Day 6, use Google Cloud Shell and follow that day's setup guide.
 
 | Folder | What it is |
 |---|---|
