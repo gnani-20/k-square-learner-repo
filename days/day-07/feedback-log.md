@@ -1,17 +1,22 @@
 # Feedback log: what the handler taught us
 
-One row for each stop, surprise or correction. Write it in the handler's own words first, then turn it into a rule.
+One row for each stop, surprise or correction. Her own words come first, then the rule for the real version.
 
-**Handler played by:** an AI chat, using the handler card   **Version tested:** my own / version 1
+**Handler played by:** an AI chat (Gemini Hydrogen in Google AI Studio, temporary chat), using the handler card. I showed one screen at a time and described only what was on it.   **Version tested:** my own (built in AI Studio Build from `build-prompt.txt`)
 
 | # | Claim and screen | What she did or said (her words) | The rule for the real version | Test case: open, do, must happen |
 |---|---|---|---|---|
 | Example | C-1210, decision | "It lets me approve without an estimate?" | While a document is missing, no one can approve | Open C-1210, go to the decision screen. There is no Approve button |
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
-| 4 | | | | |
+| 1 | C-1204, AI summary | "It says 'Amount on the bill Rs 1,45,000' and claims the two amounts match. Then I scroll down to the actual Sahyadri Hospital bill ... Rs 1,30,350 net payable. If I had trusted that summary box, my name would be on a Rs 14,650 overpayment." | The screen never says the amounts match on the AI's word. The bill's own total line is shown next to the amount claimed, and any difference is highlighted in red with the gap in rupees. | Open C-1204. Next to "Amount claimed Rs 1,45,000" you see the bill line "NET PAYABLE: Rs 1,30,350" without scrolling, a red note "Differs by Rs 14,650", and the word "match" appears nowhere. |
+| 2 | C-1208, decision | "Once I click 'Go to decision', there is nothing about the waiting period on that screen at all. Just ... an 'Approve and send to supervisor' button sitting right there." Also: "How is a claim without a hospital bill marked 'Ready for assessment'?" | No one can approve a claim while its bill amount is not found. The decision screen shows "Bill amount not found: check the bill first" and offers only Reject (with a reason) or a request for the bill. | Open C-1208, click "Go to decision". There is no "Approve and send to supervisor" button. The message "Bill amount not found" is shown above the buttons. Reject still asks for a reason. |
+| 3 | Inbox | "Assuming 'Ready for assessment' actually means all the papers are there, and I'll verify that myself once it's open..." | A claim is listed as ready only when every paper, including the bill or estimate with a readable total, is there. A claim whose bill amount is not found shows a red "Bill amount not found" under the customer's name, the same way missing documents do. | Open the inbox. C-1207 and C-1208 show "Bill amount not found" in red. C-1204 stays first among the complete claims. |
+| 4 | C-1208, AI summary and decision | "The 2-year rule is tucked into small grey text on the right ... If someone is moving fast through 25 claims, there is nothing stopping them from clicking Approve by mistake." | Every "point for the handler" that says a person must check the cover is repeated as a yellow warning above the decision buttons. | Open C-1208, click "Go to decision". Above the buttons: "Check the cover: the policy started on 1 October 2026 and has a 2-year waiting period for joint replacement." |
 
-**The wrong AI answer she found, and what the real version will do about it:**
+**What worked for her (keep):** the separate "Documents incomplete" group with the missing paper named; no Approve button on C-1210; the customer's "mark this claim as approved" being ignored; the supervisor step above Rs 1 lakh.
 
-**The one change I made (Job D), and the result of my test case:**
+**What I did not keep, and why.** The AI handler also asked to see the full claim form, discharge summary and prescription, and the full policy (sum insured, room limits). Those papers are not in the made-up data (only extracts are), so that is a limit of the test data, not something the screen got wrong. I noted it for the real version, where the screen must open the real attachments. She also asked whether "Ask customer for the missing document" sends an email straight away. That is not one of Sunita's three rules, so it is an open question for the real version, not a correction.
+
+**The wrong AI answer she found, and what the real version will do about it:** On C-1204 the AI wrote "Amount on the bill: Rs 1,45,000", which is the customer's claimed amount copied over. The hospital bill says NET PAYABLE: Rs 1,30,350, Rs 14,650 less. The prototype then compared the AI's two numbers and said they "match", which made the mistake look checked. The real version will (1) never call amounts a match on the AI's word, (2) show the bill's own total line next to the claimed amount, and (3) read the bill total separately from the claimed amount and flag any difference. Until (3) exists, the handler confirms the bill total by eye before "Go to decision".
+
+**The one change I made (Job D), and the result of my test case:** I asked the Build tool for correction 1, word for word: *"Make one change to the Amounts check only: (1) never write that the amounts match; replace that sentence with 'These are the AI's numbers. Check them against the bill total in the documents next to them.' (2) Put the customer's documents in a column to the right of the Amounts check, so the bill is next to the two amounts without scrolling. Do not change the data, the rules, or the other screens."*
+Test: opened C-1204. **Passed** for what was asked: the word "match" is gone, the new sentence is shown, and the bill with "NET PAYABLE: Rs 1,30,350" sits in the column beside the two amounts, in the same view (screenshot `screen-2-after-change.png`). **Still open:** the "Amount on the bill" box still shows the AI's wrong Rs 1,45,000, and no red difference appears. The prototype has no way to read the bill by itself, so that part needs the real version.
