@@ -1,0 +1,6 @@
+{
+  "name": "Meridian Mutual Claims",
+  "description": "Clickable claims handling prototype for Meridian Mutual to review incoming claims, check AI summaries against customer documents, and make decisions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
