@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: claimdesk-hpa
+spec:
+  selector:
+    matchLabels:
+      run: claimdesk-hpa
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        run: claimdesk-hpa
+    spec:
+      containers:
+        - name: claimdesk-hpa
+          image: gnani20/claimdesk:v1
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: claimdesk-secret
+          resources:
+            limits:
+              cpu: 400m
+            requests:
+              cpu: 150m
