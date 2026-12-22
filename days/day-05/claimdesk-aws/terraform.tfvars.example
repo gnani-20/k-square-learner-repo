@@ -1,0 +1,20 @@
+# Copy to terraform.tfvars and fill in your own IDs (terraform.tfvars is in .gitignore).
+vpc_id = "vpc-xxxxxxxxxxxxxxxxx"
+
+db_subnet_ids = [
+  "subnet-xxxxxxxxxxxxxxxxx",
+  "subnet-yyyyyyyyyyyyyyyyy"
+]
+
+k8s_security_group_ids = [
+  "sg-xxxxxxxxxxxxxxxxx"
+]
+
+db_instance_class = "db.t3.micro"
+
+db_engine_version = "16"
+
+db_storage_type = "gp3"
+
+db_name     = "claimdesk"
+db_username = "claimadmin"
