@@ -1,7 +1,6 @@
 -- Question 3: where does the WAITING go?
 -- Waiting = the gap between one step ending and the next step of the same claim starting.
 -- LAG looks one row back inside the same claim: "when did the previous step end?"
--- We fill in the blank together in class.
 
 WITH steps AS (
     SELECT
@@ -9,7 +8,7 @@ WITH steps AS (
         step,
         started_at,
         ended_at,
-        LAG(ended_at) OVER (PARTITION BY claim_id ORDER BY started_at) AS previous_step_ended   -- TODO: group the rows by what?
+        LAG(ended_at) OVER (PARTITION BY claim_id ORDER BY started_at) AS previous_step_ended
     FROM log
 )
 SELECT
