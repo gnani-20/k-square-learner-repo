@@ -1,0 +1,82 @@
+# 1. Default deny: nothing in or out of the namespace unless allowed below
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: claimdesk
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# 2. Every pod in the namespace may resolve DNS through CoreDNS
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: claimdesk
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+# 3. ClaimDesk accepts HTTP on 8000 (it is the entry point of the system)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-claimdesk-http-ingress
+  namespace: claimdesk
+spec:
+  podSelector:
+    matchLabels:
+      app: claimdesk
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 8000 }
+---
+# 4. ClaimDesk may only open connections to the new-region RDS (peered VPC) on 5432
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-claimdesk-to-dr-database
+  namespace: claimdesk
+spec:
+  podSelector:
+    matchLabels:
+      app: claimdesk
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.20.0.0/16
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+# 5. Only pods labelled role=load-generator may call ClaimDesk from inside the namespace
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-loadgen-to-claimdesk
+  namespace: claimdesk
+spec:
+  podSelector:
+    matchLabels:
+      role: load-generator
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: claimdesk
+      ports:
+        - { protocol: TCP, port: 8000 }

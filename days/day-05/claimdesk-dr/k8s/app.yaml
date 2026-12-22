@@ -1,0 +1,66 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: claimdesk
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: claimdesk
+  namespace: claimdesk
+  labels:
+    app: claimdesk
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: claimdesk
+  template:
+    metadata:
+      labels:
+        app: claimdesk
+    spec:
+      containers:
+        - name: claimdesk
+          image: gnani20/claimdesk:v1
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: claimdesk-db
+                  key: DATABASE_URL
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 150m
+              memory: 128Mi
+            limits:
+              cpu: 400m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: claimdesk
+  namespace: claimdesk
+spec:
+  type: ClusterIP
+  selector:
+    app: claimdesk
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
